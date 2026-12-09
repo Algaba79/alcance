@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Alcance Radioeléctrico - A16</title>
+  <!-- Metadatos obligatorios para instalación como App móvil (PWA) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg">
+  <meta name="theme-color" content="#13294B">
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: #F7F9FC;
+      color: #13294B;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    header {
+      background-color: #13294B;
+      color: #FFFFFF;
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header p { margin: 4px 0 0; font-size: 0.85rem; color: #F2B134; }
+    .card {
+      background: #FFFFFF;
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(19, 41, 75, 0.08);
+      margin-bottom: 16px;
+    }
+    h2 { margin-top: 0; font-size: 1.05rem; border-bottom: 2px solid #EEF3FA; padding-bottom: 6px; }
+    label { display: block; margin-top: 10px; font-weight: 600; font-size: 0.9rem; }
+    input, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      box-sizing: border-box;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+    input { border: 1px solid #CBD5E1; }
+    button {
+      background-color: #13294B;
+      color: #FFFFFF;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+      margin-top: 14px;
+    }
+    button:active { background-color: #1E3A8A; }
+    .resultado {
+      margin-top: 12px;
+      padding: 12px;
+      background-color: #EEF3FA;
+      border-left: 4px solid #13294B;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Calculadora de Alcance Radioeléctrico</h1>
+    <p>UD2 · Tema 6 · Factor K = 4/3 (Constante = 17)</p>
+  </header>
+
+  <!-- MODO 1: Cálculo del alcance máximo entre dos antenas -->
+  <section class="card">
+    <h2>Modo 1: Alcance máximo del enlace</h2>
+    <label for="hTx">Altura antena transmisora hTx (m):</label>
+    <input type="number" id="hTx" value="15" min="0" step="0.1">
+
+    <label for="hRx">Altura antena receptora hRx (m):</label>
+    <input type="number" id="hRx" value="1.5" min="0" step="0.1">
+
+    <button type="button" onclick="ejecutarModo1()">Calcular alcance máximo</button>
+    <div id="resModo1" class="resultado">Introduce las alturas y pulsa calcular.</div>
+  </section>
+
+  <!-- MODO 2: Cálculo de la altura necesaria para cubrir una distancia -->
+  <section class="card">
+    <h2>Modo 2: Altura necesaria de antena</h2>
+    <label for="distObj">Distancia objetivo a cubrir (km):</label>
+    <input type="number" id="distObj" value="50" min="0" step="0.1">
+
+    <label for="hOtro">Altura del otro extremo hOtro (m):</label>
+    <input type="number" id="hOtro" value="2.5" min="0" step="0.1">
+
+    <button type="button" onclick="ejecutarModo2()">Calcular altura necesaria</button>
+    <div id="resModo2" class="resultado">Introduce distancia y altura conocida.</div>
+  </section>
+
+  <script>
+    // =========================================================================
+    // BLOQUE 1: LÓGICA DE CÁLCULO RADIOELÉCTRICO (Independiente de la interfaz)
+    // =========================================================================
+
+    // Constante del libro: 12.74 * (4/3) = 16.987 ≈ 17
+    const CONSTANTE_K43 = 17;
+
+    /**
+     * Calcula la distancia al horizonte radioeléctrico de una antena individual.
+     * @param {number} alturaMetros - Altura de la antena sobre el suelo en metros (m).
+     * @returns {number} Distancia al horizonte radioeléctrico en kilómetros (km).
+     */
+    function calcularHorizonte(alturaMetros) {
+      if (alturaMetros <= 0) {
+        return 0;
+      }
+      return Math.sqrt(CONSTANTE_K43 * alturaMetros);
+    }
+
+    /**
+     * Calcula los horizontes individuales y el alcance total entre dos antenas.
+     * @param {number} hTx - Altura de la antena transmisora en metros (m).
+     * @param {number} hRx - Altura de la antena receptora en metros (m).
+     * @returns {object} Objeto con rTx, rRx y rTotal expresados en kilómetros (km).
+     */
+    function calcularAlcance(hTx, hRx) {
+      const rTx = calcularHorizonte(hTx);
+      const rRx = calcularHorizonte(hRx);
+      const rTotal = rTx + rRx;
+      return { rTx, rRx, rTotal };
+    }
+
+    /**
+     * Calcula la altura mínima necesaria de una antena para cubrir una distancia dada.
+     * Controla el caso límite en que el otro extremo ya alcanza la distancia por sí solo.
+     * @param {number} distanciaObjetivoKm - Distancia total del enlace en kilómetros (km).
+     * @param {number} alturaConocidaM - Altura de la antena ya instalada en metros (m).
+     * @returns {object} Estado booleano yaLlegaSola, alturaRequerida (m) y rConocida (km).
+     */
+    function calcularAlturaNecesaria(distanciaObjetivoKm, alturaConocidaM) {
+      const rConocida = calcularHorizonte(alturaConocidaM);
+
+      // Caso límite: si el horizonte de la antena conocida cubre o supera la distancia,
+      // no se requiere elevar la segunda antena (evita resultados negativos o erróneos).
+      if (rConocida >= distanciaObjetivoKm) {
+        return {
+          yaLlegaSola: true,
+          alturaRequerida: 0,
+          rConocida: rConocida
+        };
+      }
+
+      const rRestante = distanciaObjetivoKm - rConocida;
+      const alturaRequerida = Math.pow(rRestante, 2) / CONSTANTE_K43;
+
+      return {
+        yaLlegaSola: false,
+        alturaRequerida: alturaRequerida,
+        rConocida: rConocida
+      };
+    }
+
+    // =========================================================================
+    // BLOQUE 2: INTERFAZ DE USUARIO (Lectura de entradas y salida en el DOM)
+    // =========================================================================
+
+    /**
+     * Gestiona el evento del botón del Modo 1 y muestra el alcance calculado.
+     */
+    function ejecutarModo1() {
+      const hTx = parseFloat(document.getElementById("hTx").value) || 0;
+      const hRx = parseFloat(document.getElementById("hRx").value) || 0;
+      const resultado = calcularAlcance(hTx, hRx);
+
+      document.getElementById("resModo1").innerHTML =
+        `Horizonte Tx: <strong>${resultado.rTx.toFixed(2)} km</strong><br>` +
+        `Horizonte Rx: <strong>${resultado.rRx.toFixed(2)} km</strong><br>` +
+        `Alcance máximo total: <strong>${resultado.rTotal.toFixed(2)} km</strong>`;
+    }
+
+    /**
+     * Gestiona el evento del botón del Modo 2 y muestra la altura necesaria o aviso.
+     */
+    function ejecutarModo2() {
+      const distObj = parseFloat(document.getElementById("distObj").value) || 0;
+      const hOtro = parseFloat(document.getElementById("hOtro").value) || 0;
+      const resultado = calcularAlturaNecesaria(distObj, hOtro);
+      const contenedor = document.getElementById("resModo2");
+
+      if (resultado.yaLlegaSola) {
+        contenedor.innerHTML =
+          `<strong>Altura necesaria: 0 m</strong><br>` +
+          `El otro extremo ya cubre por sí solo <strong>${resultado.rConocida.toFixed(2)} km</strong> (supera los ${distObj.toFixed(2)} km solicitados).`;
+      } else {
+        contenedor.innerHTML =
+          `Horizonte extremo conocido: <strong>${resultado.rConocida.toFixed(2)} km</strong><br>` +
+          `Altura necesaria de antena: <strong>${resultado.alturaRequerida.toFixed(2)} m</strong>`;
+      }
+    }
+  </script>
+</body>
+</html>
